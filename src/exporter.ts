@@ -5,17 +5,22 @@ import { SpanExporter } from '@opentelemetry/sdk-trace-base'
 import { unwrap } from './wrap'
 import { DEFAULT_OTLP_HEADERS } from './constants'
 
+export type OTLPFetchFn = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+
 export interface OTLPExporterConfig {
 	url: string
 	headers?: Record<string, string>
+	fetch?: OTLPFetchFn
 }
 
 export class OTLPExporter implements SpanExporter {
 	private headers: Record<string, string>
 	private url: string
+	private customFetch?: OTLPFetchFn
 	constructor(config: OTLPExporterConfig) {
 		this.url = config.url
 		this.headers = Object.assign({}, DEFAULT_OTLP_HEADERS, config.headers)
+		this.customFetch = config.fetch
 	}
 
 	export(items: any[], resultCallback: (result: ExportResult) => void): void {
@@ -49,7 +54,9 @@ export class OTLPExporter implements SpanExporter {
 			body,
 		}
 
-		unwrap(fetch)(this.url, params)
+		const fetchFn = unwrap(this.customFetch ?? fetch)
+
+		fetchFn(this.url, params)
 			.then(async (response) => {
 				if (response.ok) {
 					onSuccess()
@@ -59,7 +66,13 @@ export class OTLPExporter implements SpanExporter {
 				response.body?.cancel()
 			})
 			.catch((error) => {
-				onError(new OTLPExporterError(`Exception during export: ${error.toString()}`, error.code, error.stack))
+				onError(
+					new OTLPExporterError(
+						`Exception during export: ${String(error)}`,
+						(error as { code?: number } | null)?.code,
+						(error as { stack?: string } | null)?.stack,
+					),
+				)
 			})
 	}
 

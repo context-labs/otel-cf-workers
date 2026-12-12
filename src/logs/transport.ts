@@ -9,6 +9,7 @@ import {
 } from './types'
 import { unwrap } from '../wrap'
 import { DEFAULT_OTLP_HEADERS, SEVERITY_NUMBERS } from '../constants'
+import type { OTLPFetchFn } from '../exporter'
 import { LogLevel } from '../types'
 
 function levelToSeverity(level: LogLevel): number {
@@ -37,11 +38,13 @@ export class OTLPTransport implements LogTransport {
 	private headers: Record<string, string>
 	private url: string
 	private minSeverity: number
+	private customFetch?: OTLPFetchFn
 
 	constructor(config: OTLPTransportConfig) {
 		this.url = config.url
 		this.headers = Object.assign({}, DEFAULT_OTLP_HEADERS, config.headers)
 		this.minSeverity = levelToSeverity(config.level ?? 'TRACE')
+		this.customFetch = config.fetch
 	}
 
 	export(logs: ReadableLogRecord[], callback: ExportResultCallback): void {
@@ -79,9 +82,11 @@ export class OTLPTransport implements LogTransport {
 			body,
 		}
 
-		const response = await unwrap(fetch)(this.url, params)
+		const fetchFn = unwrap(this.customFetch ?? fetch)
+		const response = await fetchFn(this.url, params)
 
 		if (!response.ok) {
+			await response.body?.cancel()
 			throw new OTLPExporterError(`Exporter received a statusCode: ${response.status}`)
 		}
 
