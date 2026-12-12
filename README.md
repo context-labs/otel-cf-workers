@@ -264,6 +264,39 @@ const config: ResolveConfigFn = (env: Env, trigger) => ({
 - Both tracing and logging
 - Neither (no telemetry)
 
+### Custom Fetch
+
+Route OTLP trace and log exports through a custom `fetch` implementation (for example, a Cloudflare Service Binding or VPC binding):
+
+```typescript
+const config: ResolveConfigFn = (env: Env, trigger) => {
+	const otlpFetch = env.OTLP_BINDING.fetch.bind(env.OTLP_BINDING)
+	return {
+		service: {
+			name: 'my-service',
+			version: '1.0.0', // Optional
+			namespace: 'production', // Optional
+		},
+		trace: {
+			exporter: {
+				url: env.TRACE_ENDPOINT,
+				headers: { Authorization: `Bearer ${env.OTLP_TOKEN}` },
+				fetch: otlpFetch,
+			},
+		},
+		logs: {
+			transports: [
+				new OTLPTransport({
+					url: env.LOGS_ENDPOINT,
+					headers: { Authorization: `Bearer ${env.OTLP_TOKEN}` },
+					fetch: otlpFetch,
+				}),
+			],
+		},
+	}
+}
+```
+
 ### Sampling
 
 ```typescript

@@ -3,6 +3,7 @@ import { InstrumentationScope } from '@opentelemetry/core'
 import { Resource } from '@opentelemetry/resources'
 import { ExportResult } from '@opentelemetry/core'
 import { SeverityNumber } from '../constants'
+import type { OTLPFetchFn } from '../exporter'
 import { LogLevel } from '../types'
 
 export type LogBody = string | Record<string, any>
@@ -80,6 +81,7 @@ export interface OTLPTransportConfig {
 	url: string
 	headers?: Record<string, string>
 	level?: LogLevel
+	fetch?: OTLPFetchFn
 }
 
 export interface ConsoleTransportConfig {
